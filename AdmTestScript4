@@ -1,0 +1,295 @@
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local PetSpawner = Instance.new("ScreenGui")
+PetSpawner.Name = "PetSpawner"
+PetSpawner.Parent = LocalPlayer.PlayerGui
+PetSpawner.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+local PetSpawnerFrame = Instance.new("Frame")
+PetSpawnerFrame.Name = "PetSpawnerFrame"
+PetSpawnerFrame.Parent = PetSpawner
+PetSpawnerFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+PetSpawnerFrame.BackgroundTransparency = 0.7
+PetSpawnerFrame.Size = UDim2.new(1, 0, 1, 0)
+PetSpawnerFrame.Position = UDim2.new(0, 0, 0, 0)
+
+local PetSpawnerInnerFrame = Instance.new("Frame")
+PetSpawnerInnerFrame.Name = "PetSpawnerInnerFrame"
+PetSpawnerInnerFrame.Parent = PetSpawnerFrame
+PetSpawnerInnerFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+PetSpawnerInnerFrame.BackgroundTransparency = 0
+PetSpawnerInnerFrame.Size = UDim2.new(0.5, 0, 0.5, 0)
+PetSpawnerInnerFrame.Position = UDim2.new(0.5, -25, 0.5, -25)
+
+local PetList = {}
+local CurrentPage = 1
+
+local function LoadPets()
+    PetList = {}
+    for _, Pet in pairs(Workspace.Pets:GetDescendants()) do
+        if Pet:IsA("BasePart") then
+            table.insert(PetList, Pet.Parent.Name)
+        end
+    end
+end
+
+LoadPets()
+
+local function CreateButtons()
+    PetSpawnerInnerFrame:ClearAllChildren()
+
+    local PageSize = 8
+    local StartIndex = (CurrentPage - 1) * PageSize + 1
+    local EndIndex = math.min(StartIndex + PageSize - 1, #PetList)
+
+    for i = StartIndex, EndIndex do
+        local PetName = PetList[i]
+        local PetButton = Instance.new("TextButton")
+        PetButton.Name = PetName
+        PetButton.Parent = PetSpawnerInnerFrame
+        PetButton.Text = PetName
+        PetButton.Size = UDim2.new(1, -10, 0, 50)
+        PetButton.Position = UDim2.new(0, 5, 0, (i - StartIndex) * 50 + 5)
+        PetButton.TextSize = 18
+        PetButton.TextColor3 = Color3.new(0, 0, 0)
+        PetButton.BackgroundTransparency = 0.7
+        PetButton.TextStrokeTransparency = 0
+        PetButton.TextStrokeColor3 = Color3.new(1, 1, 1)
+        PetButton.Font = Enum.Font.SourceSansBold
+
+        PetButton.MouseButton1Click:Connect(function()
+            SpawnPet(PetName)
+            ClosePetSpawner()
+        end)
+    end
+
+    local PreviousPageButton = Instance.new("TextButton")
+    PreviousPageButton.Name = "PreviousPage"
+    PreviousPageButton.Parent = PetSpawnerInnerFrame
+    PreviousPageButton.Text = "<"
+    PreviousPageButton.Size = UDim2.new(1, -10, 0, 50)
+    PreviousPageButton.Position = UDim2.new(0, 5, 0, #PetList / PageSize * 50 + 5)
+    PreviousPageButton.TextSize = 24
+    PreviousPageButton.TextColor3 = Color3.new(0, 0, 0)
+    PreviousPageButton.BackgroundTransparency = 1
+    PreviousPageButton.Font = Enum.Font.SourceSansBold
+
+    PreviousPageButton.MouseButton1Click:Connect(function()
+        CurrentPage = math.max(1, CurrentPage - 1)
+        CreateButtons()
+    end)
+
+    local NextPageButton = PreviousPageButton:Clone()
+    NextPageButton.Name = "NextPage"
+    NextPageButton.Parent = PetSpawnerInnerFrame
+    NextPageButton.Text = ">"
+    NextPageButton.Size = UDim2.new(1, -10, 0, 50)
+    NextPageButton.Position = UDim2.new(0, 5, 0, #PetList / PageSize * 50 + 65)
+    NextPageButton.TextStrokeTransparency = 0.5
+
+    NextPageButton.MouseButton1Click:Connect(function()
+        CurrentPage = math.min(#PetList / PageSize, CurrentPage + 1)
+        CreateButtons()
+    end)
+end
+
+CreateButtons()
+
+local function ClosePetSpawner()
+    PetSpawnerVisible = false
+    PetSpawner:TweenSize(UDim2.new(0, 0, 0, 0), "Out", "Quint", 0.5)
+end
+
+local function OpenPetSpawner()
+    if not PetSpawnerVisible then
+        PetSpawnerVisible = true
+        PetSpawner:TweenSize(UDim2.new(1, 0, 1, 0), "Out", "Quint", 0.5)
+    end
+end
+
+local function SpawnPet(PetName)
+    local PetModel = Workspace:FindFirstChild(PetName)
+    if PetModel then
+        local Clone = PetModel:Clone()
+        Clone.Parent = Workspace
+
+        local PetType = Clone.Name:match(" %a+$") -- Extract pet type from name using regex
+        if PetType then
+            PetType = PetType:lower()
+            if PetType == "mega" then
+                Clone.Scale = Vector3.new(2.5, 2.5, 2.5)
+            elseif PetType == "neon" then
+                Clone.Scale = Vector3.new(1.5, 1.5, 1.5)
+            elseif PetType == "fly" then
+                local Torso = Clone:WaitForChild("Torso")
+                local Neck = Torso:WaitForChild("Neck")
+                local Head = Torso:WaitForChild("Head")
+
+                local Rotations = {CFrame.Angles(0, math.pi / 2, math.pi / 4)}
+                for i = 1, 4 do
+                    Rotations[#Rotations + 1] = Rotations[#Rotations]:Inverse() * CFrame.Angles(0, math.pi / 4, math.pi / 4)
+                end
+
+                local Rotate = Instance.new("Rotate")
+                Rotate.Anchored = true
+                Rotate.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                Rotate.Name = "Rotate"
+                Rotate.Parent = Torso
+
+                for i = 1, #Rotations do
+                    local Part = Instance.new("Part")
+                    Part.Name = "Wing" .. i
+                    Part.FormFactor = "L.sparkles"
+                    Part.Material = "L.Metal"
+                    Part.BrickColor = BrickColor.new("Really red")
+                    Part.Color = Color3.new(1, 0.349, 0.349)
+                    Part.Size = Vector3.new(1, 1, 1)
+                    Part.Anchored = true
+                    Part.CanCollide = false
+                    Part.Locked = true
+                    Part.CastShadow = false
+                    Part.Parent = Rotate
+
+                    Part.CFrame = Rotations[i] * CFrame.Angles(0, math.pi / 2, math.pi / 6)
+                    Rotate.Rotations = {CFrame.Angles(math.pi / 4, 0, 0)}
+
+                    local Weld = Instance.new("Weld")
+                    Weld.Parent = Part
+                    Weld.Part0 = Torso
+                    Weld.Part1 = Part
+                    Weld.C0 = CFrame.new(0, 0, 0) * Rotations[i]
+                    Weld.C1 = CFrame.new(0, 0, -1.5) * CFrame.Angles(0, math.pi / 2, math.pi / 6)
+                end
+
+                Neck.C0 = CFrame.new(0, -1.5 * Neck.Size.Y, 0) * CFrame.Angles(0, 0, math.pi / 2)
+            elseif PetType == "ride" then
+                local Torso = Clone:WaitForChild("Torso")
+                local HumanoidRootPart = Clone:WaitForChild("HumanoidRootPart")
+
+                local Base = Instance.new("Part")
+                Base.Name = "Base"
+                Base.FormFactor = "L.sparkles"
+                Base.Material = "L.Brick"
+                Base.BrickColor = BrickColor.new("Really red")
+                Base.Color = Color3.new(1, 0.349, 0.349)
+                Base.Size = Vector3.new(4, 1, 4)
+                Base.Anchored = true
+                Base.CanCollide = false
+                Base.Locked = true
+                Base.CastShadow = false
+                Base.Parent = Torso
+
+                local WeldBaseToTorso = Instance.new("Weld")
+                WeldBaseToTorso.Parent = Base
+                WeldBaseToTorso.Part0 = Torso
+                WeldBaseToTorso.Part1 = Base
+                WeldBaseToTorso.C0 = CFrame.new(0, -1.5 * Base.Size.Y, 0)
+                WeldBaseToTorso.C1 = CFrame.new(0, 0, -1.5 * Base.Size.Z)
+
+                local RotateBase = Instance.new("Rotate")
+                RotateBase.Name = "RotateBase"
+                RotateBase.Parent = Base
+
+                local RotateTorsoX = Instance.new("Rotate")
+                RotateTorsoX.Name = "RotateTorsoX"
+                RotateTorsoX.Anchored = true
+                RotateTorsoX.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                RotateTorsoX.Parent = Torso
+
+                local LimbNames = {"Left Leg", "Right Leg"}
+                for i = 1, #LimbNames do
+                    local LimbPartName = LimbNames[i]
+                    local LimbPart = Torso:WaitForChild(LimbPartName)
+                    local WeldLimbToBase = Instance.new("Weld")
+                    WeldLimbToBase.Parent = LimbPart
+                    WeldLimbToBase.Part0 = Base
+                    WeldLimbToBase.Part1 = LimbPart
+                    WeldLimbToBase.C0 = CFrame.new(-2 * Base.Size.X + (i - 2) * LimbPart.Size.X / 2, LimbPart.Size.Y * (i - 1), -LimbPart.Size.Z / 2)
+                    WeldLimbToBase.C1 = CFrame.new(0, LimbPart.Size.Y / 2, LimbPart.Size.Z / 2)
+
+                    local RotateLimbXZ = Instance.new("Rotate")
+                    RotateLimbXZ.Name = "RotateLimbXZ" .. i
+                    RotateLimbXZ.Anchored = true
+                    RotateLimbXZ.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                    RotateLimbXZ.Parent = LimbPart
+
+                    local RotateLimbZX = Instance.new("Rotate")
+                    RotateLimbZX.Name = "RotateLimbZX" .. i
+                    RotateLimbZX.Anchored = true
+                    RotateLimbZX.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                    RotateLimbZX.Parent = LimbPart
+
+                    RotateLimbXZ.C1 = CFrame.Angles(0, 0, math.pi / 4)
+                    RotateLimbZX.C0 = CFrame.Angles(0, math.pi / 4, 0)
+                end
+
+                local RotateTorsoY = Instance.new("Rotate")
+                RotateTorsoY.Name = "RotateTorsoY"
+                RotateTorsoY.Anchored = true
+                RotateTorsoY.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                RotateTorsoY.Parent = Torso
+
+                local LimbNames2 = {"Left Arm", "Right Arm"}
+                for i = 1, #LimbNames2 do
+                    local LimbPartName2 = LimbNames2[i]
+                    local LimbPart2 = Torso:WaitForChild(LimbPartName2)
+                    local WeldLimbToTorso = Instance.new("Weld")
+                    WeldLimbToTorso.Parent = LimbPart2
+                    WeldLimbToTorso.Part0 = Torso
+                    WeldLimbToTorso.Part1 = LimbPart2
+                    WeldLimbToTorso.C0 = CFrame.new((i - 1) * LimbPart2.Size.X / 2, LimbPart2.Size.Y + LimbPart2.Size.Y / 4, LimbPart2.Size.Z / 2)
+                    WeldLimbToTorso.C1 = CFrame.new(0, -LimbPart2.Size.Y / 4, -LimbPart2.Size.Z / 4)
+
+                    local RotateLimbYZX2 = Instance.new("Rotate")
+                    RotateLimbYZX2.Name = "RotateLimbYZX" .. i
+                    RotateLimbYZX2.Anchored = true
+                    RotateLimbYZX2.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+                    RotateLimbYZX2.Parent = LimbPart2
+
+                    RotateLimbYZX2.C1 = CFrame.Angles(0, math.pi / 6, math.pi / 4)
+                end
+
+                local NewHumanoidRootPart = Instance.new("Part")
+                NewHumanoidRootPart.Name = "HumanoidRootPart"
+                NewHumanoidRootPart.FormFactor = "L.sparkles"
+                NewHumanoidRootPart.Material = "L.Brick"
+                NewHumanoidRootPart.BrickColor = BrickColor.new("Really red")
+                NewHumanoidRootPart.Color = Color3.new(1, 0.349, 0.349)
+                NewHumanoidRootPart.Size = Vector3.new(3.4, 4.4, 2.4)
+                NewHumanoidRootPart.Anchored = true
+                NewHumanoidRootPart.CanCollide = false
+                NewHumanoidRootPart.Locked = true
+                NewHumanoidRootPart.CastShadow = false
+                NewHumanoidRootPart.Parent = Torso
+
+                local WeldNewHumanoidRootPartToTorso = Instance.new("Weld")
+                WeldNewHumanoidRootPartToTorso.Parent = NewHumanoidRootPart
+                WeldNewHumanoidRootPartToTorso.Part0 = Torso
+                WeldNewHumanoidRootPartToTorso.Part1 = NewHumanoidRootPart
+                WeldNewHumanoidRootPartToTorso.C0 = CFrame.new(0, -NewHumanoidRootPart.Size.Y * 2.2, NewHumanoidRootPart.Size.Z / 2)
+                WeldNewHumanoidRootPartToTorso.C1 = CFrame.new(0, NewHumanoidRootPart.Size.Y / 2.2, NewHumanoidRootPart.Size.Z / 2)
+
+                HumanoidRootPart:Destroy()
+            end
+        end
+
+        wait(0.5)
+        Clone:MakeJoints()
+    end
+end
+
+UserInputService.InputBegan:Connect(function(Input, GPE)
+    if Input.KeyCode == Enum.KeyCode.F then
+        OpenPetSpawner()
+    elseif Input.KeyCode == Enum.KeyCode.Escape then
+        ClosePetSpawner()
+    elseif Input.KeyCode == Enum.KeyCode.T then
+        local TargetPlayer = Players:GetPlayerFromCharacter(Workspace.CurrentCamera targeting:FindFirstChildOfClass("PlayerGui").Parent)
+        if TargetPlayer then
+            TradePet("Pets", TargetPlayer.Name)
+        end
+    end
+end)
